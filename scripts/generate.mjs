@@ -6,12 +6,13 @@
 // SCFLOW_PARENT  parent folder of scflow-core, scflow-framework, scflow-plugins (default: parent of this repo)
 // SCFLOW_CLI     command used instead of the built CLI of scflow-core (e.g. "scflow")
 // DOCS_BASE      base path of the site (default: none)
+// DOCS_AUDIENCES comma-separated audiences to publish (default: user); the others get no page, no search entry
 // --from <dir>   use an existing `scflow docs build` output instead of running it
 // --strict       fail on an unresolved [[id]] link
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildPages } from "./lib/convert.mjs";
+import { AUDIENCES, buildPages } from "./lib/convert.mjs";
 import { mergeCatalogues, readFolderTopics } from "./lib/topics.mjs";
 import { locateRepos, runScflowDocs, stageModules } from "./lib/sources.mjs";
 
@@ -49,7 +50,9 @@ if (repos) {
   sourceProblems = merged.problems;
 }
 const { manifest, readBody } = source;
-const { pages, sidebar, problems } = buildPages({ manifest, readBody, base: (process.env.DOCS_BASE ?? "").replace(/\/$/, "") });
+const audiences = (process.env.DOCS_AUDIENCES ?? "user").split(",").map((a) => a.trim()).filter(Boolean);
+for (const audience of audiences) if (!AUDIENCES.includes(audience)) throw new Error(`DOCS_AUDIENCES: unknown audience "${audience}" (one of ${AUDIENCES.join(", ")})`);
+const { pages, sidebar, problems, hidden } = buildPages({ manifest, readBody, audiences, base: (process.env.DOCS_BASE ?? "").replace(/\/$/, "") });
 
 const out = join(root, "src", "content", "docs");
 rmSync(out, { recursive: true, force: true });
@@ -67,5 +70,6 @@ for (const problem of problems) console.warn(`warning: ${problem}`);
 const counts = {};
 for (const t of manifest.topics) counts[`${t.audience}/${t.locale}`] = (counts[`${t.audience}/${t.locale}`] ?? 0) + 1;
 console.log(`topics by audience/locale: ${JSON.stringify(counts)}`);
+console.log(`published audiences: ${audiences.join(", ")}; ${hidden.length} topic(s) left out`);
 console.log(`wrote ${pages.length} page(s) for ${manifest.topics.length} topic entries`);
 if (flag("--strict") && problems.length > 0) process.exit(1);

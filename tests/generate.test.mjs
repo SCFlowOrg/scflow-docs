@@ -61,6 +61,21 @@ test("audiences and kinds form the sections, generated topics included", () => {
   assert.ok(page(result, "fr/plugin-dev/explanation/framework/plugin-basics.md"));
 });
 
+test("audiences limits the publication: no page, sidebar entry or landing line for the others", () => {
+  const result = build({ audiences: ["user"] });
+  assert.deepEqual(result.sidebar, [{ audience: "user", kinds: ["tutorial", "how-to"] }]);
+  assert.ok(result.pages.every((p) => p.path === "en/index.md" || p.path === "fr/index.md" || p.path.split("/")[1] === "user"));
+  assert.deepEqual(result.hidden, ["framework/plugin-basics", "scflow/actions"]);
+  for (const locale of ["en", "fr"]) {
+    const landing = page(result, `${locale}/index.md`);
+    assert.doesNotMatch(landing, /plugin-basics|actions|model-dev|plugin-dev/);
+  }
+  // the link of undo.md to the hidden reference is reported and stays readable
+  assert.ok(result.problems.includes("scflow/undo (en): unresolved link [[scflow/actions]]"));
+  assert.match(page(result, "en/user/how-to/scflow/undo.md"), /all actions/);
+  assert.deepEqual(build().hidden, []);
+});
+
 test("every page carries the topic fields and each locale has a landing page", () => {
   const result = build();
   for (const p of result.pages) for (const key of ["title", "id", "summary", "kind", "audience", "locale", "generated"]) assert.match(p.content, new RegExp(`^${key}:`, "m"), `${p.path} lacks ${key}`);

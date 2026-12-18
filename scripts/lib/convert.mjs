@@ -95,13 +95,18 @@ function landing(locale, entries, base) {
  * Builds every page.
  * @param manifest   parsed docs-manifest.json: `{ version, topics: Topic[] }` (one entry per id and locale)
  * @param readBody   (id, locale) => body text, for an entry of the manifest
- * @returns `{ pages: [{ path, content }], sidebar, problems }`; paths are relative to `src/content/docs`
+ * @param audiences  the audiences to publish (default: all). A topic of another audience gets no page, no
+ *                   sidebar entry and no line on the landing page; a link to it is reported as unresolved.
+ * @returns `{ pages: [{ path, content }], sidebar, problems, hidden }`; paths are relative to `src/content/docs`;
+ *          `hidden` lists the ids of the topics left out
  */
-export function buildPages({ manifest, readBody, locales = LOCALES, base = "" }) {
+export function buildPages({ manifest, readBody, locales = LOCALES, base = "", audiences = AUDIENCES }) {
   const problems = [];
+  const published = manifest.topics.filter((topic) => audiences.includes(topic.audience));
+  const hidden = [...new Set(manifest.topics.filter((topic) => !audiences.includes(topic.audience)).map((topic) => topic.id))].sort();
   // id -> locale -> entry
   const byId = new Map();
-  for (const topic of manifest.topics) {
+  for (const topic of published) {
     if (!byId.has(topic.id)) byId.set(topic.id, new Map());
     byId.get(topic.id).set(topic.locale, topic);
   }
@@ -142,10 +147,10 @@ export function buildPages({ manifest, readBody, locales = LOCALES, base = "" })
   }
 
   // Sidebar: audiences, then kinds, only those that hold a topic.
-  const sidebar = AUDIENCES.map((audience) => ({
+  const sidebar = AUDIENCES.filter((audience) => audiences.includes(audience)).map((audience) => ({
     audience,
     kinds: KINDS.filter((kind) => entries.some((e) => e.topic.audience === audience && e.topic.kind === kind)),
   })).filter((s) => s.kinds.length > 0);
 
-  return { pages, sidebar, problems };
+  return { pages, sidebar, problems, hidden };
 }
